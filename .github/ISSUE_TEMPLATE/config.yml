@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/BerliozFramework/DocParser/security/policy
+    about: Follow the security policy to contact the maintainers privately.
+  - name: Doc Parser documentation
+    url: https://github.com/BerliozFramework/DocParser/blob/main/README.md
+    about: Check the installation instructions and usage examples.

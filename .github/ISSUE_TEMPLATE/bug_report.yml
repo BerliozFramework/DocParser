@@ -1,0 +1,35 @@
+name: Bug report
+description: Report incorrect behavior in Berlioz Doc Parser.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use a descriptive title, for example “Relative links lose their query string”.
+        For vulnerabilities, follow the [security policy](https://github.com/BerliozFramework/DocParser/security/policy) instead.
+  - type: input
+    id: version
+    attributes:
+      label: Doc Parser version or commit
+    validations:
+      required: true
+  - type: input
+    id: php-version
+    attributes:
+      label: PHP version
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: For rendering issues, include a minimal source document and parser. For storage issues, include the Flysystem adapter and operations.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and actual results
+      description: Include the generated HTML, link, or error message where relevant.
+    validations:
+      required: true
