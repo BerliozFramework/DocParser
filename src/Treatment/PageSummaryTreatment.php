@@ -55,6 +55,17 @@ class PageSummaryTreatment implements TreatmentInterface
         $query = $this->htmlSelector->query($page->getContents());
         $headers = $query->find(':header:not(h1)');
 
+        // Generated ids must not take an explicit id from an element later in the page.
+        $reservedIds = [];
+        $usedIds = [];
+        foreach ($query->find('[id]') as $element) {
+            $id = $element->attr('id');
+            $reservedIds[$id] = true;
+            if (!$element->is(':header:not(h1)')) {
+                $usedIds[$id] = true;
+            }
+        }
+
         $entries = [];
         foreach ($headers as $header) {
             // Header level
@@ -68,7 +79,8 @@ class PageSummaryTreatment implements TreatmentInterface
             }
 
             // Get or generate id for header
-            $id = $header->attr('id');
+            $explicitId = $header->attr('id');
+            $id = $explicitId;
             if (null === $id) {
                 $id = '';
                 foreach ($entries as $entry) {
@@ -79,13 +91,14 @@ class PageSummaryTreatment implements TreatmentInterface
                 $id .= $this->prepareId($header->text());
             }
 
-            // Deduplicate id if already present in the document
+            // Only the first heading with an explicit id can claim its reservation.
             $idPattern = $id;
             $i = 1;
-            while ($query->find(sprintf('[id="%s"]', $id))->count() > 0) {
+            while (isset($usedIds[$id]) || ($id !== $explicitId && isset($reservedIds[$id]))) {
                 $id = sprintf('%s-%d', $idPattern, $i);
                 $i++;
             }
+            $usedIds[$id] = true;
 
             // Set id to header
             $header->attr('id', $id);
