@@ -59,10 +59,10 @@ class PageSummaryTreatment implements TreatmentInterface
         $reservedIds = [];
         $usedIds = [];
         foreach ($query->find('[id]') as $element) {
-            $id = $element->attr('id');
-            $reservedIds[$id] = true;
+            $elementId = $element->attr('id');
+            $reservedIds[$elementId] = true;
             if (!$element->is(':header:not(h1)')) {
-                $usedIds[$id] = true;
+                $usedIds[$elementId] = true;
             }
         }
 
@@ -80,32 +80,32 @@ class PageSummaryTreatment implements TreatmentInterface
 
             // Get or generate id for header
             $explicitId = $header->attr('id');
-            $id = $explicitId;
-            if (null === $id) {
-                $id = '';
+            $headingId = $explicitId;
+            if (null === $headingId) {
+                $headingId = '';
                 foreach ($entries as $entry) {
                     /** @var Entry $entry */
                     $entry = $entry['entry'];
-                    $id .= $this->prepareId($entry->getTitle()) . '-';
+                    $headingId .= $this->prepareId($entry->getTitle()) . '-';
                 }
-                $id .= $this->prepareId($header->text());
+                $headingId .= $this->prepareId($header->text());
             }
 
             // Only the first heading with an explicit id can claim its reservation.
-            $idPattern = $id;
+            $idPattern = $headingId;
             $i = 1;
-            while (isset($usedIds[$id]) || ($id !== $explicitId && isset($reservedIds[$id]))) {
-                $id = sprintf('%s-%d', $idPattern, $i);
+            while (isset($usedIds[$headingId]) || ($headingId !== $explicitId && isset($reservedIds[$headingId]))) {
+                $headingId = sprintf('%s-%d', $idPattern, $i);
                 $i++;
             }
-            $usedIds[$id] = true;
+            $usedIds[$headingId] = true;
 
             // Set id to header
-            $header->attr('id', $id);
+            $header->attr('id', $headingId);
 
             // Create summary entry
             $entry = new Entry($header->text(), $page->getPath());
-            $entry->setId($id);
+            $entry->setId($headingId);
 
             // Add entry to summary hierarchy
             if (($lastEntry = end($entries)) !== false) {
