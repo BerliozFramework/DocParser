@@ -111,7 +111,7 @@ class RawFileTest extends TestCase
         $rawFile = $this->getRawFile();
 
         $this->assertInstanceOf(ResponseInterface::class, $response = $rawFile->response());
-        $this->assertSame($rawFile->getContents(), $response->getBody()->getContents());
+        $this->assertSame(file_get_contents(__DIR__ . '/../../_test/index.md'), $response->getBody()->getContents());
         $this->assertSame($rawFile->getStream(), $response->getBody()->detach());
     }
 
