@@ -32,13 +32,15 @@
     "gregwar/rst": "^1.0",
     "doctrine/rst-parser": "^0.5",
     "league/commonmark": "^2.2",
-    "league/flysystem-memory": "^2.0 || ^3.0"
+    "league/flysystem-memory": "^2.0 || ^3.0",
+    "symfony/yaml": "^6.4 || ^7.0 || ^8.0"
   },
   "conflict": {
     "league/commonmark": "<2.2"
   },
   "suggest": {
     "doctrine/rst-parser": "If you need to generate reStructuredText file format",
-    "league/commonmark": "If you need to generate MarkDown file format"
+    "league/commonmark": "If you need to generate MarkDown file format",
+    "symfony/yaml": "To read Markdown YAML front matter when ext-yaml is not installed"
   }
 }

@@ -7,12 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Docs
+
+- Document Markdown metadata as YAML front matter and clarify when a YAML reader is needed.
+
 ### Added
 
 - `AnchorTreatment`, enabled by default after `PageSummaryTreatment`: fragments of internal links written with GitHub-style anchors (flat slug of the heading, e.g. `page.md#my-heading`) are resolved to the id of the matching heading of the target page (e.g. `#parent-my-heading`). Fragments matching an existing id, unknown fragments and external links are left unchanged
 
 ### Fixed
 
+- Preserve the first explicit heading ID in page summaries. Generated IDs and duplicate heading IDs use the next
+  free suffix without taking an ID already present elsewhere on the page.
 - Preserve query strings when rewriting internal links and media URLs, including links with a heading fragment.
 
 ## [2.4.0] - 2026-06-04
