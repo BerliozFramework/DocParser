@@ -14,12 +14,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `AnchorTreatment`, enabled by default after `PageSummaryTreatment`: fragments of internal links written with GitHub-style anchors (flat slug of the heading, e.g. `page.md#my-heading`) are resolved to the id of the matching heading of the target page (e.g. `#parent-my-heading`). Fragments matching an existing id, unknown fragments and external links are left unchanged
+- `DocIntegrity` reports links to a missing anchor of a documentation page, as a `link` error whose `path` is the
+  original href with its fragment
 
 ### Fixed
 
 - Preserve the first explicit heading ID in page summaries. Generated IDs and duplicate heading IDs use the next
   free suffix without taking an ID already present elsewhere on the page.
 - Preserve query strings when rewriting internal links and media URLs, including links with a heading fragment.
+- `DocIntegrity` no longer reports URIs with a scheme (`mailto:`, `tel:`, `data:`...) as missing files, no longer
+  changes the active summary entry, and reports a link climbing above the documentation root instead of throwing
+  a `TypeError`.
 
 ## [2.4.0] - 2026-06-04
 
