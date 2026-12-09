@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Preserve the first explicit heading ID in page summaries. Generated IDs and duplicate heading IDs use the next
   free suffix without taking an ID already present elsewhere on the page.
+- Preserve query strings when rewriting internal links and media URLs, including links with a heading fragment.
 
 ## [2.4.0] - 2026-06-04
 
