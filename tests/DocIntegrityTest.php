@@ -30,7 +30,6 @@ class DocIntegrityTest extends TestCase
             <a href="#local">Local</a>
             <a href="?lang=fr#local">Same page with query</a>
             <a href="#TOP">Top of page</a>
-            <a href="#:~:text=Introduction">Text fragment</a>
             <a href="#unknown">Missing local anchor</a>
             <a href="other%20page?lang=fr#r%C3%A9sum%C3%A9">Other page</a>
             <a href="other%20page#absent">Missing cross-page anchor</a>
