@@ -14,12 +14,58 @@ namespace Berlioz\DocParser\Tests;
 
 use Berlioz\DocParser\Doc\Documentation;
 use Berlioz\DocParser\Doc\File\Page;
+use Berlioz\DocParser\Doc\File\RawFile;
 use Berlioz\DocParser\DocIntegrity;
 use PHPUnit\Framework\TestCase;
 
 class DocIntegrityTest extends TestCase
 {
     use TraitFakeDocumentation;
+
+    public function testCheckPageValidatesFragmentsOnlyOnInternalPageLinks(): void
+    {
+        $page = new Page(fopen('php://memory', 'r+'), 'guides/index.md');
+        $page->setContents(<<<'HTML'
+            <p id="local">Introduction</p>
+            <a href="#local">Local</a>
+            <a href="?lang=fr#local">Same page with query</a>
+            <a href="#TOP">Top of page</a>
+            <a href="#:~:text=Introduction">Text fragment</a>
+            <a href="#unknown">Missing local anchor</a>
+            <a href="other%20page?lang=fr#r%C3%A9sum%C3%A9">Other page</a>
+            <a href="other%20page#absent">Missing cross-page anchor</a>
+            <a href="other%20page#legacy">Named anchor</a>
+            <a href="manual.pdf#page=3">PDF</a>
+            <a href="mailto:contact@example.org">Email</a>
+            <a href="tel:+33123456789">Phone</a>
+            <img src="data:image/png;base64,AA==">
+            <img src="../../outside.png">
+            HTML);
+        $target = new Page(fopen('php://memory', 'r+'), 'guides/other page.md');
+        $target->setContents('<p id="résumé">Résumé</p><a name="legacy"></a>');
+        $documentation = new Documentation('test');
+        $documentation->getFiles()->addFile($page)->addFile($target)
+            ->addFile(new RawFile(fopen('php://memory', 'r+'), 'guides/manual.pdf'));
+
+        $this->assertSame([
+            ['page' => $page, 'type' => 'link', 'path' => '#unknown'],
+            ['page' => $page, 'type' => 'link', 'path' => 'other%20page#absent'],
+            ['page' => $page, 'type' => 'media', 'path' => '../../outside.png'],
+        ], (new DocIntegrity())->checkPage($documentation, $page));
+    }
+
+    public function testCheckPagePreservesTheActiveSummaryEntry(): void
+    {
+        $documentation = $this->getFakeDocumentation();
+        $documentation->handle('index');
+        $active = $documentation->getSummary()->getActive();
+        $this->assertNotNull($active);
+
+        $page = new Page(fopen('php://memory', 'r+'), 'probe.md');
+        $page->setContents('<a href="tamen">Another page</a>');
+        (new DocIntegrity())->checkPage($documentation, $page);
+        $this->assertSame($active, $documentation->getSummary()->getActive());
+    }
 
     public function testCheck()
     {

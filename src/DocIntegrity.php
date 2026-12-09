@@ -35,59 +35,78 @@ class DocIntegrity
      * @param Documentation $documentation
      * @param Page $page
      *
-     * @return array
+     * @return array Each error identifies the source page, the type (link or media), and the missing path.
+     *               For a missing anchor on an existing page, path contains the original href with its fragment.
      * @throws HtmlSelectorException
      */
     public function checkPage(Documentation $documentation, Page $page): array
     {
         $errors = [];
         $queryHtml = $this->htmlSelector->query($page->getContents());
+        $anchors = [];
 
-        // Get links
-        foreach ($queryHtml->find('a[href]') as $link) {
-            $url = parse_url($link->attr('href'));
-
-            // External link
-            if (isset($url['host']) || !isset($url['path'])) {
-                continue;
+        foreach (['link' => ['a[href]', 'href'], 'media' => ['[src]', 'src']] as $type => [$selector, $attribute]) {
+            foreach ($queryHtml->find($selector) as $element) {
+                $brokenPath = $this->getBrokenPath($element->attr($attribute), $documentation, $page, $type, $anchors);
+                if (null !== $brokenPath) {
+                    $errors[] = ['page' => $page, 'type' => $type, 'path' => $brokenPath];
+                }
             }
-
-            $file = $documentation->handle(b_resolve_absolute_path($page->getPath(), $url['path']));
-
-            if (null !== $file) {
-                continue;
-            }
-
-            $errors[] = [
-                'page' => $page,
-                'type' => 'link',
-                'path' => $url['path'],
-            ];
-        }
-
-        // Get media
-        foreach ($queryHtml->find('[src]') as $media) {
-            $url = parse_url($media->attr('src'));
-
-            // External link
-            if (isset($url['host']) || !isset($url['path'])) {
-                continue;
-            }
-
-            $file = $documentation->handle(b_resolve_absolute_path($page->getPath(), $url['path']));
-
-            if (null !== $file) {
-                continue;
-            }
-
-            $errors[] = [
-                'page' => $page,
-                'type' => 'media',
-                'path' => $url['path'],
-            ];
         }
 
         return $errors;
+    }
+
+    /** @param array<string, array<string, true>> $anchors Anchor names indexed lazily for this check. */
+    private function getBrokenPath(
+        string $reference,
+        Documentation $documentation,
+        Page $page,
+        string $type,
+        array &$anchors
+    ): ?string {
+        $url = parse_url($reference);
+        if (false === $url || isset($url['scheme']) || isset($url['host'])) {
+            return null;
+        }
+
+        $target = $page;
+        if ('' !== ($url['path'] ?? '')) {
+            $path = b_resolve_absolute_path('/' . $page->getPath(), $url['path']);
+            $target = null === $path ? null : $documentation->getFiles()->findByPath($path);
+            if (null === $target) {
+                return $url['path'];
+            }
+        }
+
+        if ('link' !== $type || !$target instanceof Page || !isset($url['fragment'])) {
+            return null;
+        }
+
+        // Text-fragment directives are interpreted by the browser, not as element IDs.
+        $fragment = rawurldecode(explode(':~:', $url['fragment'], 2)[0]);
+        if ('' === $fragment || 0 === strcasecmp($fragment, 'top')) {
+            return null;
+        }
+
+        $targetPath = $target->getPath();
+        $anchors[$targetPath] ??= $this->getAnchors($target);
+
+        return isset($anchors[$targetPath][$fragment]) ? null : $reference;
+    }
+
+    private function getAnchors(Page $page): array
+    {
+        $query = $this->htmlSelector->query($page->getContents());
+        $anchors = [];
+        foreach ($query->find('[id]') as $element) {
+            $anchors[$element->attr('id')] = true;
+        }
+        foreach ($query->find('a[name]') as $anchor) {
+            $anchors[$anchor->attr('name')] = true;
+        }
+
+        return $anchors;
     }
 
     /**
