@@ -30,7 +30,8 @@ $ composer require berlioz/doc-parser
 
 To parse files, you need additional package:
 
-- For MarkDown files: `league/commonmark`
+- For Markdown files: `league/commonmark`. If your documents use [YAML front matter](#markdown),
+  also run `composer require symfony/yaml` or enable the PHP `yaml` extension.
 - For reStructuredText files: `doctrine/rst-parser`
 
 ## Usage
@@ -137,17 +138,24 @@ $docGenerator->addTreatment(new BootstrapTreatment($docGenerator));
 
 ### Formats
 
-#### MarkDown
+#### Markdown
 
-A specific tag is for indexation of documentation.
+To set page metadata, place a YAML front matter block at the very beginning of the Markdown file.
+Markdown files without front matter do not need a YAML reader.
 
-    ```index
-    title: Title of page
-    slug: Slug name (replace only the filename, not path)
-    breadcrumb: Category; Sub category; My page
-    summary-order: 1
-    summary-visible: true
-    ```
+```markdown
+---
+title: Installation guide
+slug: installation
+breadcrumb:
+  - Guides
+  - Installation
+summary-order: 1
+summary-visible: true
+---
+
+# Installation guide
+```
 
 #### reStructuredText
 

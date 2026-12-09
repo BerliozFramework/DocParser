@@ -15,7 +15,6 @@ declare(strict_types=1);
 namespace Berlioz\DocParser\Treatment;
 
 use Berlioz\DocParser\Doc\Documentation;
-use Berlioz\DocParser\Doc\File\FileInterface;
 use Berlioz\DocParser\Doc\File\Page;
 use Berlioz\HtmlSelector\Exception\HtmlSelectorException;
 use Berlioz\HtmlSelector\HtmlSelector;
@@ -39,12 +38,11 @@ class PathTreatment implements TreatmentInterface
         foreach ($documentation->getFiles()->filter(fn($file) => $file instanceof Page) as $page) {
             $query = $this->htmlSelector->query($page->getContents());
 
-            foreach ($query->find('[href]') as $link) {
-                $link->attr('href', $this->encodePath($this->getPathResolved($link->attr('href'), $page, $documentation)));
-            }
-
-            foreach ($query->find('[src]') as $link) {
-                $link->attr('src', $this->encodePath($this->getPathResolved($link->attr('src'), $page, $documentation)));
+            foreach (['href', 'src'] as $attribute) {
+                foreach ($query->find('[' . $attribute . ']') as $link) {
+                    $value = $this->resolveAttribute($link->attr($attribute), $page, $documentation);
+                    $link->attr($attribute, $value);
+                }
             }
 
             $page->setContents($query->find('html > body')->html());
@@ -62,102 +60,42 @@ class PathTreatment implements TreatmentInterface
      */
     public function getPathResolved(string $path, Page $page, Documentation $documentation): string
     {
-        $absolutePath = $this->getAbsolutePath($path, $page);
+        $url = parse_url($path);
+        if (!isset($url['path']) || isset($url['scheme']) || isset($url['host'])) {
+            return $path;
+        }
 
+        $absolutePath = b_resolve_absolute_path('/' . $page->getFilename(), $url['path']);
         if (null === $absolutePath) {
             return $path;
         }
 
-        $linkedFile =
-            $documentation
-                ->getFiles()
-                ->findByFilename($absolutePath);
+        $linkedFile = $documentation->getFiles()->findByFilename($absolutePath);
+        $target = $linkedFile ? '/' . $linkedFile->getPath() : $absolutePath;
+        $relativePath = ltrim(b_resolve_relative_path($page->getPath(), $target), '/');
 
-        if (null !== $linkedFile) {
-            $anchor = null;
-            if (str_contains($absolutePath, '#')) {
-                $anchor = '#' . explode('#', $absolutePath, 2)[1];
-            }
-            $absolutePath = $linkedFile->getPath() . ($anchor ?? '');
-        }
-
-        return ltrim(b_resolve_relative_path($page->getPath(), '/' . $absolutePath), '/');
+        return $relativePath . substr($path, strlen($url['path']));
     }
 
     /**
-     * Encode a resolved path for use in a href/src attribute.
-     *
-     * Encodes each segment with rawurlencode while preserving the directory
-     * separators ('/') and the optional '#fragment'. Absolute URLs (with a
-     * scheme or host) and pure anchors are left untouched.
-     *
-     * @param string $path
-     *
-     * @return string
+     * Resolve and encode the path, leaving the query string in its original URL form.
      */
-    private function encodePath(string $path): string
+    private function resolveAttribute(string $value, Page $page, Documentation $documentation): string
     {
-        $url = parse_url($path);
-
-        // Leave absolute URLs (mailto:, http://, //host, ...) untouched.
-        if (false === $url || isset($url['scheme']) || isset($url['host'])) {
-            return $path;
+        $url = parse_url($value);
+        if (!isset($url['path']) || isset($url['scheme']) || isset($url['host'])) {
+            return $value;
         }
 
-        // Leave pure anchors (e.g. "#section") untouched.
-        if (!isset($url['path'])) {
-            return $path;
+        $path = $this->getPathResolved($url['path'], $page, $documentation);
+        $encoded = implode('/', array_map('rawurlencode', explode('/', $path)));
+        if (isset($url['query'])) {
+            $encoded .= '?' . $url['query'];
         }
-
-        $fragment = null;
-        if (str_contains($path, '#')) {
-            [$path, $fragment] = explode('#', $path, 2);
-        }
-
-        $leadingSlash = str_starts_with($path, '/') ? '/' : '';
-        $encoded = implode('/', array_map('rawurlencode', explode('/', ltrim($path, '/'))));
-        $encoded = $leadingSlash . $encoded;
-
-        return null !== $fragment ? $encoded . '#' . rawurlencode($fragment) : $encoded;
-    }
-
-    /**
-     * Get absolute path.
-     *
-     * @param string $path
-     * @param FileInterface $file
-     *
-     * @return string|null
-     */
-    private function getAbsolutePath(string $path, FileInterface $file): ?string
-    {
-        $url = parse_url($path);
-
-        if (isset($url['scheme']) || isset($url['host'])) {
-            return null;
-        }
-
-        if (!isset($url['path'])) {
-            return null;
-        }
-
-        if (str_starts_with($url['path'], '/')) {
-            return $path;
-        }
-
-        $path = $url['path'];
         if (isset($url['fragment'])) {
-            $path .= '#' . $url['fragment'];
+            $encoded .= '#' . rawurlencode(rawurldecode($url['fragment']));
         }
 
-        $resolved = b_resolve_absolute_path('/' . $file->getFilename(), $path);
-
-        // Resolution can fail (e.g. too many "../" climbing above the root):
-        // leave the original path untouched in that case.
-        if (null === $resolved) {
-            return null;
-        }
-
-        return ltrim($resolved, '/');
+        return $encoded;
     }
 }

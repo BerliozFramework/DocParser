@@ -14,14 +14,48 @@ namespace Berlioz\DocParser\Tests\Treatment;
 
 use Berlioz\DocParser\Doc\Documentation;
 use Berlioz\DocParser\Doc\File\Page;
+use Berlioz\DocParser\DocGenerator;
+use Berlioz\DocParser\Parser\Markdown;
 use Berlioz\DocParser\Tests\TraitFakeDocumentation;
 use Berlioz\DocParser\Treatment\PathTreatment;
 use Berlioz\HtmlSelector\HtmlSelector;
+use League\Flysystem\Filesystem;
+use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
 use PHPUnit\Framework\TestCase;
 
 class PathTreatmentTest extends TestCase
 {
     use TraitFakeDocumentation;
+
+    public function testQueryStringsSurvivePathAndAnchorResolution(): void
+    {
+        $filesystem = new Filesystem(new InMemoryFilesystemAdapter());
+        $filesystem->write('docs/index.md', <<<'HTML'
+            <a href="my%20guide.md?lang=fr&amp;tag=a%2Fb&amp;tag=c+d#installation">Guide</a>
+            <img src="/assets/image.png?v=2">
+            <a href="my%20guide.md?#installation">Empty query</a>
+            <a href="?lang=fr">Current page</a>
+            HTML);
+        $filesystem->write('docs/my guide.md', "## Setup\n\n### Installation");
+        $filesystem->write('assets/image.png', '');
+
+        $generator = (new DocGenerator())->addParser(new Markdown());
+        $documentation = $generator->handle('test', $filesystem);
+        $page = $documentation->handle('docs/index');
+        $this->assertSame(
+            './my guide?lang=fr#installation',
+            (new PathTreatment())->getPathResolved('/docs/my%20guide.md?lang=fr#installation', $page, $documentation)
+        );
+        $html = (new HtmlSelector())->query($page->getContents());
+
+        $this->assertSame(
+            './my%20guide?lang=fr&tag=a%2Fb&tag=c+d#setup-installation',
+            $html->find('a:contains(Guide)')->attr('href')
+        );
+        $this->assertSame('../assets/image.png?v=2', $html->find('img')->attr('src'));
+        $this->assertSame('./my%20guide?#setup-installation', $html->find('a:contains(Empty query)')->attr('href'));
+        $this->assertSame('?lang=fr', $html->find('a:contains(Current page)')->attr('href'));
+    }
 
     public function testLinkToPageWithSpaceIsEncoded()
     {
