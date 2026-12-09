@@ -27,9 +27,8 @@ composer install
 vendor/bin/phpunit
 ```
 
-The Markdown fixtures use YAML front matter. The default CommonMark converter needs either the PHP `yaml`
-extension or the `symfony/yaml` package to read it. If PHPUnit reports a missing YAML reader, enable the
-extension in the PHP CLI environment used for the tests.
+The Markdown fixtures use YAML front matter. Composer installs `symfony/yaml` with the development dependencies,
+so you can run these tests without the PHP `yaml` extension.
 
 To run a focused test while developing:
 
